@@ -1,0 +1,8 @@
+Package: com.shopbanaov.rename
+Name: ShopBanAOV
+Version: 1.0.0
+Architecture: iphoneos-arm
+Description: Menu branding helper
+Maintainer: shopbanAOV
+Author: shopbanAOV
+Section: Tweaks
