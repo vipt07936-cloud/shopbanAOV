@@ -4,41 +4,33 @@ name: Build ShopBanAOV dylib
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [main]
 
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: ubuntu-22.04
 
     steps:
-      - name: Checkout source
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Install dependencies
         run: |
-          brew install make
+          sudo apt-get update
+          sudo apt-get install -y \
+            bash curl git make perl \
+            build-essential fakeroot dpkg-dev \
+            libplist-dev libssl-dev
 
       - name: Install Theos
         run: |
-          git clone --recursive https://github.com/theos/theos.git "$HOME/theos"
+          bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)"
           echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
 
-      - name: Install iOS SDK
+      - name: Verify Theos
         run: |
-          git clone --depth 1 https://github.com/theos/sdks.git "$RUNNER_TEMP/sdks"
-          mkdir -p "$HOME/theos/sdks"
-
-          SDK=$(find "$RUNNER_TEMP/sdks" \
-            -maxdepth 1 -type d \
-            -name 'iPhoneOS*.sdk' | sort -V | tail -n 1)
-
-          if [ -z "$SDK" ]; then
-            echo "iOS SDK not found"
-            exit 1
-          fi
-
-          cp -R "$SDK" "$HOME/theos/sdks/"
+          test -x "$HOME/theos/toolchain/linux/iphone/bin/clang"
+          ls "$HOME/theos/sdks"
 
       - name: Build dylib
         run: |
@@ -50,12 +42,11 @@ jobs:
           mkdir -p output
           find .theos -type f -name '*.dylib' -exec cp {} output/ \;
 
-          if [ -z "$(ls -A output)" ]; then
-            echo "No dylib produced"
-            exit 1
-          fi
+          test -n "$(find output -name '*.dylib' -print -quit)"
 
-      - name: Upload dylib artifact
+          ls -lh output/
+
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: ShopBanAOV-dylib
