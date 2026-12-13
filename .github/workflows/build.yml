@@ -1,0 +1,64 @@
+
+name: Build ShopBanAOV dylib
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: macos-14
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          brew install make
+
+      - name: Install Theos
+        run: |
+          git clone --recursive https://github.com/theos/theos.git "$HOME/theos"
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+
+      - name: Install iOS SDK
+        run: |
+          git clone --depth 1 https://github.com/theos/sdks.git "$RUNNER_TEMP/sdks"
+          mkdir -p "$HOME/theos/sdks"
+
+          SDK=$(find "$RUNNER_TEMP/sdks" \
+            -maxdepth 1 -type d \
+            -name 'iPhoneOS*.sdk' | sort -V | tail -n 1)
+
+          if [ -z "$SDK" ]; then
+            echo "iOS SDK not found"
+            exit 1
+          fi
+
+          cp -R "$SDK" "$HOME/theos/sdks/"
+
+      - name: Build dylib
+        run: |
+          make clean || true
+          make
+
+      - name: Collect dylib
+        run: |
+          mkdir -p output
+          find .theos -type f -name '*.dylib' -exec cp {} output/ \;
+
+          if [ -z "$(ls -A output)" ]; then
+            echo "No dylib produced"
+            exit 1
+          fi
+
+      - name: Upload dylib artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShopBanAOV-dylib
+          path: output/*.dylib
+          if-no-files-found: error
+          retention-days: 30
